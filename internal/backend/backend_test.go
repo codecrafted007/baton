@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -30,9 +31,14 @@ func recordingRunner(c *capture, stdout, stderr string, err error) Runner {
 }
 
 func TestRegistry(t *testing.T) {
+	// The built-ins must be present and the list sorted. (Other backends, like
+	// the fake registered under -tags testbackend, may also appear.)
 	known := Known()
-	if strings.Join(known, ",") != "claude,codex" {
-		t.Errorf("Known() = %v, want [claude codex] sorted", known)
+	if !slices.Contains(known, "claude") || !slices.Contains(known, "codex") {
+		t.Errorf("Known() = %v, want to include claude and codex", known)
+	}
+	if !slices.IsSorted(known) {
+		t.Errorf("Known() = %v, want sorted", known)
 	}
 
 	if _, err := Get("nope", NewRealRunner()); err == nil {

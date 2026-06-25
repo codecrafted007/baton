@@ -82,7 +82,10 @@ func newRootCmd() *cobra.Command {
 	root.PersistentFlags().BoolVar(&debug, "debug", false, "debug-level logging")
 
 	root.AddCommand(newVersionCmd())
+	root.AddCommand(newInitCmd())
 	root.AddCommand(newReviewCmd())
+	root.AddCommand(newAskCmd())
+	root.AddCommand(newConfigCmd())
 
 	return root
 }
