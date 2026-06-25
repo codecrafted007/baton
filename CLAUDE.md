@@ -108,7 +108,7 @@ The single most important abstraction in the codebase. Keep it small.
 ```go
 type Backend interface {
     Name() string
-    Available() (bool, error)            // is the CLI installed and reachable?
+    Available(ctx context.Context) (bool, error)  // is the CLI installed and reachable?
     Exec(ctx context.Context, prompt string, opts ExecOptions) (string, error)
 }
 ```
