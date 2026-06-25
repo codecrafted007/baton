@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -262,6 +263,8 @@ func promptOverrideDirs(repoRoot string) []string {
 	}
 	if home, err := os.UserHomeDir(); err == nil {
 		dirs = append(dirs, filepath.Join(home, ".baton", "prompts"))
+	} else {
+		slog.Debug("skipping user prompt overrides: cannot resolve home dir", "err", err)
 	}
 	return dirs
 }

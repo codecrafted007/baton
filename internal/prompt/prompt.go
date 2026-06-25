@@ -18,16 +18,19 @@ import (
 //
 // overrideDirs are searched in order before the embedded templates, so a team
 // can drop a custom template at <dir>/<version>.md (e.g. .baton/prompts/
-// reviewer/v1.md) without recompiling baton. The first existing file wins;
-// otherwise the embedded copy is used. An error is returned only if no source
-// is found or the chosen template fails to parse.
+// reviewer/v1.md) without recompiling baton. The first existing regular file
+// wins; if none is found — or a discovered override turns out to be unreadable
+// — the embedded copy is used. An error is returned only if no source can be
+// read or the chosen template fails to parse.
 func Load(version string, overrideDirs ...string) (*template.Template, error) {
 	rel := version + ".md"
 
 	var data []byte
 	var err error
 	if src := findOverride(rel, overrideDirs); src != "" {
-		data, err = os.ReadFile(src)
+		if data, err = os.ReadFile(src); err != nil {
+			data, err = prompts.FS.ReadFile(rel) // unreadable override -> embedded
+		}
 	} else {
 		data, err = prompts.FS.ReadFile(rel)
 	}
@@ -43,8 +46,15 @@ func Load(version string, overrideDirs ...string) (*template.Template, error) {
 }
 
 // findOverride returns the first overrideDir containing rel as a regular file,
-// or "" if none do. A rel containing ".." is ignored as a guard against
-// escaping the override directories.
+// or "" if none do.
+//
+// Security: the override dirs include a checked-out repo's .baton/prompts/,
+// which is attacker-controllable when reviewing untrusted code. We therefore
+// (a) refuse any rel containing ".." (which would let filepath.Join escape the
+// dir — note this disables override resolution entirely for that call, falling
+// through to the embedded template), and (b) use os.Lstat and accept only
+// regular files, so a symlink planted at the override path cannot redirect the
+// read to secrets like ~/.ssh/id_rsa and exfiltrate them to the LLM backend.
 func findOverride(rel string, dirs []string) string {
 	if strings.Contains(rel, "..") {
 		return ""
@@ -54,7 +64,7 @@ func findOverride(rel string, dirs []string) string {
 			continue
 		}
 		p := filepath.Join(d, rel)
-		if st, err := os.Stat(p); err == nil && !st.IsDir() {
+		if st, err := os.Lstat(p); err == nil && st.Mode().IsRegular() {
 			return p
 		}
 	}

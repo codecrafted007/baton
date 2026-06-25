@@ -69,3 +69,38 @@ func TestLoadOverrideIgnoresTraversal(t *testing.T) {
 		t.Errorf("findOverride should reject traversal, got %q", src)
 	}
 }
+
+func TestFindOverrideRejectsSymlink(t *testing.T) {
+	// An override planted as a symlink (e.g. by a malicious checked-out repo)
+	// must be ignored, so it cannot redirect the read to arbitrary secrets.
+	dir := t.TempDir()
+	secret := filepath.Join(dir, "secret")
+	if err := os.WriteFile(secret, []byte("ssh-private-key"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(dir, "reviewer", "v1.md")
+	if err := os.MkdirAll(filepath.Dir(link), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(secret, link); err != nil {
+		t.Skipf("symlinks unsupported: %v", err)
+	}
+
+	if src := findOverride("reviewer/v1.md", []string{dir}); src != "" {
+		t.Errorf("findOverride accepted a symlink at %q; want it rejected", src)
+	}
+
+	// And Load must therefore fall back to the embedded template, not the secret.
+	tmpl, err := Load("reviewer/v1", dir)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	var buf strings.Builder
+	_ = tmpl.Execute(&buf, map[string]string{})
+	if strings.Contains(buf.String(), "ssh-private-key") {
+		t.Error("Load followed the symlink and leaked the secret")
+	}
+	if !strings.Contains(buf.String(), "VERDICT") {
+		t.Error("expected fallback to embedded reviewer template")
+	}
+}
