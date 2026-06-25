@@ -76,6 +76,39 @@ func TestExecSuccess(t *testing.T) {
 	}
 }
 
+func TestGetWithOverride(t *testing.T) {
+	var c capture
+	b, err := Get("codex", recordingRunner(&c, "ok", "", nil), Override{
+		Bin:   "codex-next",
+		Flags: []string{"run", "--quiet"},
+		Model: "gpt-5",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// No per-call model: the override's default model should be applied.
+	if _, err := b.Exec(context.Background(), "q", ExecOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if c.bin != "codex-next" {
+		t.Errorf("bin = %q, want overridden codex-next", c.bin)
+	}
+	if got := strings.Join(c.args, " "); got != "run --quiet --model gpt-5" {
+		t.Errorf("args = %q, want overridden flags + default model", got)
+	}
+}
+
+func TestPerCallModelBeatsOverride(t *testing.T) {
+	var c capture
+	b, _ := Get("codex", recordingRunner(&c, "ok", "", nil), Override{Model: "default-model"})
+	if _, err := b.Exec(context.Background(), "q", ExecOptions{Model: "call-model"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(c.args, " "); got != "exec --model call-model" {
+		t.Errorf("args = %q, want per-call model to win", got)
+	}
+}
+
 func TestExecNoModelOmitsFlag(t *testing.T) {
 	var c capture
 	b, _ := Get("codex", recordingRunner(&c, "ok", "", nil))

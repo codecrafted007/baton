@@ -11,11 +11,12 @@ import (
 // The concrete backends (claude, codex) are just registrations that supply
 // the name, binary, and invocation flags — see claude.go / codex.go.
 type cliBackend struct {
-	name      string
-	runner    Runner
-	bin       string
-	flags     []string // non-interactive invocation flags, e.g. ["-p"], ["exec"]
-	modelFlag string   // flag used to pass a model override, e.g. "--model"
+	name         string
+	runner       Runner
+	bin          string
+	flags        []string // non-interactive invocation flags, e.g. ["-p"], ["exec"]
+	modelFlag    string   // flag used to pass a model override, e.g. "--model"
+	defaultModel string   // model used when ExecOptions.Model is empty (from config)
 }
 
 func (c *cliBackend) Name() string { return c.name }
@@ -35,9 +36,13 @@ func (c *cliBackend) Exec(ctx context.Context, prompt string, opts ExecOptions) 
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
+	model := opts.Model
+	if model == "" {
+		model = c.defaultModel
+	}
 	args := append([]string{}, c.flags...)
-	if opts.Model != "" && c.modelFlag != "" {
-		args = append(args, c.modelFlag, opts.Model)
+	if model != "" && c.modelFlag != "" {
+		args = append(args, c.modelFlag, model)
 	}
 	args = append(args, opts.Extra...)
 

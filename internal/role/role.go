@@ -43,17 +43,22 @@ func register(name, version string) {
 }
 
 // Get returns the role registered under name, with its template loaded and
-// parsed. It errors if name is unknown or the template fails to load.
-func Get(name string) (Role, error) {
-	version, ok := registry[name]
+// parsed. It errors if name is unknown or the template fails to load. An
+// optional non-empty version overrides the role's registered prompt version
+// (e.g. "reviewer/v2"), letting config pin a specific prompt.
+func Get(name string, version ...string) (Role, error) {
+	resolved, ok := registry[name]
 	if !ok {
 		return nil, fmt.Errorf("unknown role: %s (known: %s)", name, strings.Join(Known(), ", "))
 	}
-	tmpl, err := prompt.Load(version)
+	if len(version) > 0 && version[0] != "" {
+		resolved = version[0]
+	}
+	tmpl, err := prompt.Load(resolved)
 	if err != nil {
 		return nil, err
 	}
-	return &templateRole{name: name, version: version, tmpl: tmpl}, nil
+	return &templateRole{name: name, version: resolved, tmpl: tmpl}, nil
 }
 
 // Known returns the registered role names in sorted order.
