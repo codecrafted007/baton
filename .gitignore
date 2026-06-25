@@ -1,0 +1,9 @@
+# Build output
+/baton
+/dist/
+
+# baton's own artifacts (also written by `baton init` into consuming repos)
+.baton/
+
+# Editor / OS noise
+.DS_Store
