@@ -8,6 +8,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -18,10 +19,44 @@ import (
 )
 
 func main() {
-	if err := newRootCmd().Execute(); err != nil {
-		// cobra already prints the error; just set the exit code.
-		os.Exit(1)
+	err := newRootCmd().Execute()
+	if err == nil {
+		return
 	}
+	// Commands silence cobra's own error printing so we can render the
+	// "baton: <what>: <why>" / "hint: ..." convention (docs/LLD.md §14).
+	fmt.Fprintf(os.Stderr, "baton: %s\n", err)
+	var ee *exitError
+	if errors.As(err, &ee) && ee.hint != "" {
+		fmt.Fprintf(os.Stderr, "hint: %s\n", ee.hint)
+	}
+	os.Exit(exitCode(err))
+}
+
+// exitError carries a process exit code (and an optional next-step hint)
+// alongside an error, so commands can map failures to the codes documented in
+// docs/LLD.md §8.2.
+type exitError struct {
+	code int
+	err  error
+	hint string
+}
+
+func (e *exitError) Error() string { return e.err.Error() }
+func (e *exitError) Unwrap() error { return e.err }
+
+// fail wraps err with an exit code and optional hint.
+func fail(code int, hint string, err error) error {
+	return &exitError{code: code, err: err, hint: hint}
+}
+
+// exitCode returns the code carried by err, or 1 for a plain error.
+func exitCode(err error) int {
+	var ee *exitError
+	if errors.As(err, &ee) {
+		return ee.code
+	}
+	return 1
 }
 
 // newRootCmd assembles the root command and its subcommands. Keeping this in a
@@ -37,7 +72,7 @@ func newRootCmd() *cobra.Command {
 			"renders a role prompt, invokes a backend CLI as a subprocess, and writes\n" +
 			"the response to an inspectable artifact under .baton/.",
 		SilenceUsage:  true,
-		SilenceErrors: false,
+		SilenceErrors: true,
 		PersistentPreRun: func(_ *cobra.Command, _ []string) {
 			setupLogging(logLevel(verbose, debug))
 		},
@@ -47,6 +82,7 @@ func newRootCmd() *cobra.Command {
 	root.PersistentFlags().BoolVar(&debug, "debug", false, "debug-level logging")
 
 	root.AddCommand(newVersionCmd())
+	root.AddCommand(newReviewCmd())
 
 	return root
 }
