@@ -52,7 +52,13 @@ func runAsk(cmd *cobra.Command, backendName, question string, include []string, 
 		return fail(1, "", err)
 	}
 
-	askRole, err := role.Get("ask")
+	// Resolve the repo root (best-effort) so custom prompts under
+	// .baton/prompts/ are honored even though ask does not require a repo.
+	root := ""
+	if repo, err := git.Open(wd); err == nil {
+		root = repo.Root
+	}
+	askRole, err := role.Get("ask", "", promptOverrideDirs(root)...)
 	if err != nil {
 		return fail(1, "", err)
 	}

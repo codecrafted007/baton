@@ -12,7 +12,7 @@ func TestKnownRoles(t *testing.T) {
 }
 
 func TestGetUnknownRole(t *testing.T) {
-	_, err := Get("nope")
+	_, err := Get("nope", "")
 	if err == nil {
 		t.Fatal("Get(unknown) = nil error, want error")
 	}
@@ -22,7 +22,7 @@ func TestGetUnknownRole(t *testing.T) {
 }
 
 func TestReviewerRender(t *testing.T) {
-	r, err := Get("reviewer")
+	r, err := Get("reviewer", "")
 	if err != nil {
 		t.Fatalf("Get(reviewer): %v", err)
 	}
@@ -46,7 +46,7 @@ func TestReviewerRender(t *testing.T) {
 }
 
 func TestReviewerExtraFiles(t *testing.T) {
-	r, _ := Get("reviewer")
+	r, _ := Get("reviewer", "")
 
 	// Without extra files, the "Project context" block is absent.
 	without, _ := r.Render(Context{Diff: "d", CommitHash: "h"})
@@ -66,7 +66,7 @@ func TestReviewerExtraFiles(t *testing.T) {
 }
 
 func TestAskRender(t *testing.T) {
-	r, err := Get("ask")
+	r, err := Get("ask", "")
 	if err != nil {
 		t.Fatalf("Get(ask): %v", err)
 	}
@@ -80,7 +80,7 @@ func TestAskRender(t *testing.T) {
 }
 
 func TestExplainerRenders(t *testing.T) {
-	r, err := Get("explainer")
+	r, err := Get("explainer", "")
 	if err != nil {
 		t.Fatalf("Get(explainer): %v", err)
 	}

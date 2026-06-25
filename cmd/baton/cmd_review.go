@@ -118,7 +118,7 @@ func runReview(cmd *cobra.Command, f reviewFlags, rangeSpec string) error {
 	if promptVersion == "" {
 		promptVersion = cfg.Review.PromptVersion
 	}
-	reviewerRole, err := role.Get("reviewer", promptVersion)
+	reviewerRole, err := role.Get("reviewer", promptVersion, promptOverrideDirs(repo.Root)...)
 	if err != nil {
 		return fail(1, "", err)
 	}
@@ -250,6 +250,20 @@ func loadContextFiles(cmd *cobra.Command, root string, names []string) map[strin
 		return nil
 	}
 	return out
+}
+
+// promptOverrideDirs returns the directories searched for custom prompt
+// templates before the embedded ones, mirroring config layering: a repo's
+// .baton/prompts/ takes precedence over the user's ~/.baton/prompts/.
+func promptOverrideDirs(repoRoot string) []string {
+	var dirs []string
+	if repoRoot != "" {
+		dirs = append(dirs, filepath.Join(repoRoot, ".baton", "prompts"))
+	}
+	if home, err := os.UserHomeDir(); err == nil {
+		dirs = append(dirs, filepath.Join(home, ".baton", "prompts"))
+	}
+	return dirs
 }
 
 // translateRange maps the friendly "staged" alias to git's flag.

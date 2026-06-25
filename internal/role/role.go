@@ -43,18 +43,19 @@ func register(name, version string) {
 }
 
 // Get returns the role registered under name, with its template loaded and
-// parsed. It errors if name is unknown or the template fails to load. An
-// optional non-empty version overrides the role's registered prompt version
-// (e.g. "reviewer/v2"), letting config pin a specific prompt.
-func Get(name string, version ...string) (Role, error) {
+// parsed. It errors if name is unknown or the template fails to load. A
+// non-empty version overrides the role's registered prompt version (e.g.
+// "reviewer/v2"), letting config pin a specific prompt. overrideDirs are
+// searched before the embedded templates, enabling per-repo custom prompts.
+func Get(name, version string, overrideDirs ...string) (Role, error) {
 	resolved, ok := registry[name]
 	if !ok {
 		return nil, fmt.Errorf("unknown role: %s (known: %s)", name, strings.Join(Known(), ", "))
 	}
-	if len(version) > 0 && version[0] != "" {
-		resolved = version[0]
+	if version != "" {
+		resolved = version
 	}
-	tmpl, err := prompt.Load(resolved)
+	tmpl, err := prompt.Load(resolved, overrideDirs...)
 	if err != nil {
 		return nil, err
 	}

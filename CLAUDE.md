@@ -205,11 +205,15 @@ The config struct lives in `internal/config`. Adding a new field means:
 
 Prompts are the product. Version them.
 
-- Templates live in `prompts/<role>/v<n>.md`.
+- Templates live in `prompts/<role>/v<n>.md`, embedded into the binary.
 - Each role has a `current` symlink or constant pointing at the active
   version.
 - Prompts are rendered with `text/template`. No fancy templating engine.
 - The active prompt version is stamped into every artifact for traceability.
+- Users can override a template without recompiling by dropping it at
+  `<repo>/.baton/prompts/<version>.md` (or `~/.baton/prompts/...`). `prompt.Load`
+  searches those dirs (project before user) before the embedded copy. A
+  `version` containing `..` is ignored as a traversal guard.
 
 When changing a prompt, bump the version. Do not edit `v1.md` in place
 once it has shipped — write `v2.md` and update the pointer.

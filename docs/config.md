@@ -43,6 +43,23 @@ logging:
   level: warn            # warn | info | debug (also set by --verbose / --debug)
 ```
 
+## Custom prompts
+
+You can override any prompt template without recompiling baton by placing a
+file at the same relative path under a `.baton/prompts/` directory:
+
+```
+<repo>/.baton/prompts/reviewer/v1.md   # project override (highest precedence)
+~/.baton/prompts/reviewer/v1.md        # user override
+# else the template embedded in the binary
+```
+
+baton searches the project dir, then the user dir, then the embedded copy, and
+uses the first that exists. Combine this with `review.prompt_version` to ship,
+say, your own `reviewer/v2.md` and pin it per project. Templates are rendered
+with Go's `text/template`; the available fields are `.Diff`, `.CommitMessage`,
+`.CommitHash`, `.RepoRoot`, `.ExtraFiles`, and `.UserQuestion`.
+
 ## Resolution precedence
 
 For any single value: **CLI flag → project config → user config → built-in
