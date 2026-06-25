@@ -45,16 +45,20 @@ func Load(version string, overrideDirs ...string) (*template.Template, error) {
 	return tmpl, nil
 }
 
-// findOverride returns the first overrideDir containing rel as a regular file,
-// or "" if none do.
+// findOverride returns the first overrideDir containing rel as a regular file
+// that genuinely lives inside that dir, or "" if none do.
 //
 // Security: the override dirs include a checked-out repo's .baton/prompts/,
-// which is attacker-controllable when reviewing untrusted code. We therefore
-// (a) refuse any rel containing ".." (which would let filepath.Join escape the
-// dir — note this disables override resolution entirely for that call, falling
-// through to the embedded template), and (b) use os.Lstat and accept only
-// regular files, so a symlink planted at the override path cannot redirect the
-// read to secrets like ~/.ssh/id_rsa and exfiltrate them to the LLM backend.
+// which is attacker-controllable when reviewing untrusted code. A planted
+// symlink — at the leaf (v1.md -> ~/.ssh/id_rsa) or at an intermediate
+// component (reviewer -> /tmp/outside) — must not redirect the read outside
+// the trusted tree and exfiltrate secrets to the LLM backend. We defend by:
+//   - refusing any rel containing ".." (which would let filepath.Join escape
+//     the dir; note this disables override resolution for the whole call,
+//     falling through to the embedded template);
+//   - requiring the leaf to be a regular file (os.Lstat, no symlink follow);
+//   - requiring the fully symlink-resolved path to still lie within the
+//     resolved override dir, which covers symlinked intermediate directories.
 func findOverride(rel string, dirs []string) string {
 	if strings.Contains(rel, "..") {
 		return ""
@@ -64,9 +68,30 @@ func findOverride(rel string, dirs []string) string {
 			continue
 		}
 		p := filepath.Join(d, rel)
-		if st, err := os.Lstat(p); err == nil && st.Mode().IsRegular() {
+		if st, err := os.Lstat(p); err != nil || !st.Mode().IsRegular() {
+			continue
+		}
+		if withinDir(d, p) {
 			return p
 		}
 	}
 	return ""
+}
+
+// withinDir reports whether candidate, after resolving symlinks in every path
+// component, still lies inside dir. Both paths must exist.
+func withinDir(dir, candidate string) bool {
+	realDir, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		return false
+	}
+	realPath, err := filepath.EvalSymlinks(candidate)
+	if err != nil {
+		return false
+	}
+	rel, err := filepath.Rel(realDir, realPath)
+	if err != nil {
+		return false
+	}
+	return rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
