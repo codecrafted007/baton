@@ -6,8 +6,8 @@ import (
 )
 
 func TestKnownRoles(t *testing.T) {
-	if got := strings.Join(Known(), ","); got != "ask,explainer,reviewer" {
-		t.Errorf("Known() = %v, want sorted ask,explainer,reviewer", got)
+	if got := strings.Join(Known(), ","); got != "ask,auditor,explainer,reviewer" {
+		t.Errorf("Known() = %v, want sorted ask,auditor,explainer,reviewer", got)
 	}
 }
 
@@ -76,6 +76,25 @@ func TestAskRender(t *testing.T) {
 	}
 	if !strings.Contains(out, "is this idiomatic Go?") {
 		t.Errorf("ask prompt missing the question:\n%s", out)
+	}
+}
+
+func TestAuditorRender(t *testing.T) {
+	r, err := Get("auditor", "")
+	if err != nil {
+		t.Fatalf("Get(auditor): %v", err)
+	}
+	out, err := r.Render(Context{Files: []SourceFile{
+		{Path: "main.go", Content: "package main"},
+		{Path: "util.go", Content: "package util"},
+	}})
+	if err != nil {
+		t.Fatalf("Render: %v", err)
+	}
+	for _, want := range []string{"main.go", "package main", "util.go", "package util", "VERDICT:"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("auditor prompt missing %q\n---\n%s", want, out)
+		}
 	}
 }
 

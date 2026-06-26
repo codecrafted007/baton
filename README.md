@@ -45,6 +45,7 @@ The review is printed as a summary and saved to
 | --- | --- |
 | `baton init` | Set up `.baton/` in the current repo and update `.gitignore`. |
 | `baton review [RANGE]` | Review a commit range (default `HEAD~1..HEAD`; `staged` for staged changes). |
+| `baton audit [PATH...]` | Full-code review of whole tracked files (all, or narrowed by path/glob). |
 | `baton ask BACKEND QUESTION` | One-shot question to a backend, with optional `--include FILE` context. |
 | `baton config` | Print the resolved config and detected backends. |
 | `baton version` | Print version, commit, and build date. |

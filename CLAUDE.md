@@ -234,6 +234,7 @@ Stable verbs. Do not add new top-level commands casually.
 
 - `baton init` — set up `.baton/` in the current repo
 - `baton review` — review a commit (default: HEAD)
+- `baton audit` — full-code review of whole tracked files (the `auditor` role)
 - `baton ask` — one-shot question to a specific backend
 - `baton config` — print resolved config and detected backends
 - `baton version` — print version
