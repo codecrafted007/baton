@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -120,8 +121,11 @@ func saveAsk(cmd *cobra.Command, wd, backendName, resp string) error {
 		root = repo.Root
 	}
 	now := time.Now()
-	name := fmt.Sprintf("%s-%s.md", now.Format("20060102-150405"), backendName)
-	path := filepath.Join(root, ".baton", "asks", name)
+	dir := filepath.Join(root, ".baton", "asks")
+	stamp := now.Format("20060102-150405")
+	// Asks are append-only history, not deterministic artifacts, so avoid
+	// clobbering an earlier answer saved in the same second.
+	path := uniquePath(filepath.Join(dir, fmt.Sprintf("%s-%s.md", stamp, backendName)))
 
 	meta := artifact.Metadata{
 		BatonVersion: version.Version,
@@ -134,4 +138,21 @@ func saveAsk(cmd *cobra.Command, wd, backendName, resp string) error {
 	}
 	_, _ = fmt.Fprintf(cmd.OutOrStdout(), "\nSaved to %s\n", relTo(wd, path))
 	return nil
+}
+
+// uniquePath returns path unchanged if nothing exists there, otherwise the
+// path with a "-2", "-3", … suffix inserted before the extension, so callers
+// can write without clobbering an existing file.
+func uniquePath(path string) string {
+	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
+		return path
+	}
+	ext := filepath.Ext(path)
+	base := strings.TrimSuffix(path, ext)
+	for i := 2; ; i++ {
+		candidate := fmt.Sprintf("%s-%d%s", base, i, ext)
+		if _, err := os.Stat(candidate); errors.Is(err, os.ErrNotExist) {
+			return candidate
+		}
+	}
 }

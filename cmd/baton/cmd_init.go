@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
+	"gopkg.in/yaml.v3"
 
 	"github.com/codecrafted007/baton/internal/git"
 )
@@ -83,7 +84,20 @@ default_reviewer: %s
 #   prompt_version: reviewer/v1
 #   max_diff_bytes: 50000
 #   timeout: 5m
-`, reviewer)
+`, yamlScalar(reviewer))
+}
+
+// yamlScalar renders s as a YAML scalar, quoting it when necessary so that a
+// value containing ':', '#', braces, or other special characters cannot
+// produce a malformed or semantically different config line.
+func yamlScalar(s string) string {
+	b, err := yaml.Marshal(s)
+	if err != nil {
+		// yaml.Marshal of a string does not fail in practice; fall back to a
+		// conservatively quoted form.
+		return fmt.Sprintf("%q", s)
+	}
+	return strings.TrimRight(string(b), "\n")
 }
 
 // ensureGitignore appends a ".baton/" entry to the repo's .gitignore if it is

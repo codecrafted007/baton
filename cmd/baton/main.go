@@ -15,6 +15,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/codecrafted007/baton/internal/config"
 	"github.com/codecrafted007/baton/internal/version"
 )
 
@@ -74,7 +75,7 @@ func newRootCmd() *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		PersistentPreRun: func(_ *cobra.Command, _ []string) {
-			setupLogging(logLevel(verbose, debug))
+			setupLogging(resolveLogLevel(configLogLevel(), verbose, debug))
 		},
 	}
 
@@ -103,17 +104,36 @@ func newVersionCmd() *cobra.Command {
 	}
 }
 
-// logLevel resolves the textual level from the persistent flags. --debug wins
-// over --verbose; the default is warn so the happy path stays quiet.
-func logLevel(verbose, debug bool) string {
+// resolveLogLevel picks the effective log level. The configured level (from
+// logging.level) is the base; --verbose and --debug override it, with --debug
+// winning. An empty base falls back to warn so the happy path stays quiet.
+func resolveLogLevel(configLevel string, verbose, debug bool) string {
 	switch {
 	case debug:
 		return "debug"
 	case verbose:
 		return "info"
+	case configLevel != "":
+		return configLevel
 	default:
 		return "warn"
 	}
+}
+
+// configLogLevel returns the logging.level from resolved config, or "" if it
+// cannot be loaded. It is best-effort: a missing or malformed config must not
+// stop a command from running (e.g. `baton version`), it just leaves logging
+// at the default.
+func configLogLevel() string {
+	wd, err := os.Getwd()
+	if err != nil {
+		return ""
+	}
+	cfg, err := config.Load(wd)
+	if err != nil {
+		return ""
+	}
+	return cfg.Logging.Level
 }
 
 // setupLogging installs a text slog handler on stderr so stdout stays clean for
