@@ -58,6 +58,21 @@ func (r *Repo) Diff(rangeSpec string) (string, error) {
 	return r.run(args...)
 }
 
+// ListFiles returns the repository-relative paths of tracked files, optionally
+// restricted to the given pathspecs (paths or globs). NUL-delimited output is
+// parsed so filenames containing spaces or newlines are handled correctly.
+func (r *Repo) ListFiles(paths ...string) ([]string, error) {
+	out, err := r.run(append([]string{"ls-files", "-z", "--"}, paths...)...)
+	if err != nil {
+		return nil, err
+	}
+	out = strings.Trim(out, "\x00")
+	if out == "" {
+		return nil, nil
+	}
+	return strings.Split(out, "\x00"), nil
+}
+
 // LastCommitMessage returns the full message of the most recent commit.
 func (r *Repo) LastCommitMessage() (string, error) {
 	out, err := r.run("log", "-1", "--pretty=%B")

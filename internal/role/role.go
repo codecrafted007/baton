@@ -13,6 +13,13 @@ import (
 	"github.com/codecrafted007/baton/internal/prompt"
 )
 
+// SourceFile is one file's content, supplied to roles that review whole files
+// (e.g. auditor) rather than a diff. Ordered, unlike ExtraFiles.
+type SourceFile struct {
+	Path    string
+	Content string
+}
+
 // Context is the data made available to a role's prompt template.
 type Context struct {
 	Diff          string            // unified diff
@@ -21,6 +28,7 @@ type Context struct {
 	RepoRoot      string            // absolute repo root
 	ExtraFiles    map[string]string // path -> content, from config
 	UserQuestion  string            // for the "ask" role
+	Files         []SourceFile      // whole-file contents, for the "auditor" role
 }
 
 // Role is a named behavior that renders a prompt from a Context.

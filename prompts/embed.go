@@ -8,5 +8,5 @@ package prompts
 
 import "embed"
 
-//go:embed reviewer explainer ask
+//go:embed reviewer explainer ask auditor
 var FS embed.FS

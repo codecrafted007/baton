@@ -158,6 +158,28 @@ func TestOpenRealRepo(t *testing.T) {
 	}
 }
 
+func TestListFiles(t *testing.T) {
+	var got []string
+	// git ls-files -z emits NUL-delimited paths with a trailing NUL.
+	r := &Repo{Root: "/repo", run: fakeRun("a.go\x00dir/b.go\x00", nil, &got)}
+	files, err := r.ListFiles("dir")
+	if err != nil {
+		t.Fatalf("ListFiles: %v", err)
+	}
+	if strings.Join(files, ",") != "a.go,dir/b.go" {
+		t.Errorf("files = %v, want [a.go dir/b.go]", files)
+	}
+	if strings.Join(got, " ") != "ls-files -z -- dir" {
+		t.Errorf("git args = %v", got)
+	}
+
+	// Empty output yields no files, not a single empty entry.
+	empty := &Repo{Root: "/repo", run: fakeRun("", nil, &got)}
+	if files, _ := empty.ListFiles(); len(files) != 0 {
+		t.Errorf("empty ls-files = %v, want none", files)
+	}
+}
+
 func TestOpenNotARepo(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git not on PATH")
